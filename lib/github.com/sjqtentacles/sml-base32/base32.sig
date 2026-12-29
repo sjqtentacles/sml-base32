@@ -13,7 +13,7 @@
      - z-base-32                 (alphabet ybndrfg8ejkmcpqxot1uwisza345h769;
                                   lowercase, no padding)
 
-   Decoders accept only what the encoder emits, up to case: the unused bits of
+   Decoders, except `decodeLenient`, accept only what the encoder emits, up to case: the unused bits of
    the last character must be zero, and '=' padding must be exactly as long as
    the encoder makes it. Standard and base32hex padding may also be omitted
    altogether; the two unpadded variants reject '='.
@@ -26,6 +26,15 @@ sig
   (* RFC 4648 standard Base32. *)
   val encode : string -> string
   val decode : string -> string option
+
+  (* Like `decode`, but drops the unused bits of the last character whatever
+     their value, and accepts any number of trailing '='. For input made by
+     other software, such as a TOTP secret of 26 random characters: its last 2
+     bits belong to no byte and are usually not zero. Characters outside the
+     alphabet and impossible lengths (1, 3 or 6 characters over a multiple of
+     8) still give NONE. Several strings decode to the same bytes, so do not
+     use it where the text itself must be unique. *)
+  val decodeLenient : string -> string option
 
   (* RFC 4648 base32hex (extended-hex alphabet). *)
   val encodeHex : string -> string

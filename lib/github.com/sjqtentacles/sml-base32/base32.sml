@@ -109,8 +109,9 @@ struct
   (* Core decoder: [value] maps a (preprocessed) character to its 5-bit value
      or NONE. When [padded], trailing '=' is accepted only as canonical padding
      (exactly up to a multiple of 8 characters) or omitted altogether; otherwise
-     '=' is just a character outside the alphabet. *)
-  fun decodeGeneric (value, padded) input =
+     '=' is just a character outside the alphabet. [lenient] waives two checks:
+     the unused low bits may be anything, and the padding any length. *)
+  fun decodeGeneric (value, padded, lenient) input =
     let
       val n = String.size input
 
@@ -135,7 +136,7 @@ struct
           end
         else if i >= dataEnd then
           (* the unused low bits of the last character must be zero *)
-          if buf = 0 then SOME (List.rev acc) else NONE
+          if lenient orelse buf = 0 then SOME (List.rev acc) else NONE
         else
           case value (String.sub (input, i)) of
             NONE => NONE
@@ -149,15 +150,17 @@ struct
          non-'=' character in the padding region, and padding of the wrong
          length *)
       if not (allPad dataEnd) then NONE
-      else if npad <> 0 andalso npad <> (8 - r) mod 8 then NONE
+      else if not lenient andalso npad <> 0 andalso npad <> (8 - r) mod 8 then NONE
       else if r = 1 orelse r = 3 orelse r = 6 then NONE
       else case loop (0, 0, 0, []) of
              NONE => NONE
            | SOME bytes => SOME (String.implode bytes)
     end
 
-  fun decode s          = decodeGeneric (stdVal,   true)  (upper s)
-  fun decodeHex s       = decodeGeneric (hexVal,   true)  (upper s)
-  fun decodeCrockford s = decodeGeneric (crockVal, false) (prepCrock s)
-  fun decodeZ s         = decodeGeneric (zVal,     false) (lower s)
+  fun decode s          = decodeGeneric (stdVal,   true,  false) (upper s)
+  fun decodeHex s       = decodeGeneric (hexVal,   true,  false) (upper s)
+  fun decodeCrockford s = decodeGeneric (crockVal, false, false) (prepCrock s)
+  fun decodeZ s         = decodeGeneric (zVal,     false, false) (lower s)
+
+  fun decodeLenient s   = decodeGeneric (stdVal,   true,  true)  (upper s)
 end

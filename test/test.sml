@@ -69,6 +69,34 @@ struct
       val () = Harness.check "decodeHex rejects \"CP======\""     (Base32.decodeHex "CP======" = NONE)
       val () = Harness.check "decodeCrockford rejects \"CS\""     (Base32.decodeCrockford "CS" = NONE)
       val () = Harness.check "decodeZ rejects \"cb\""             (Base32.encodeZ "f" = "ca" andalso Base32.decodeZ "cb" = NONE)
+
+      (* ---- decodeLenient: expected bytes from Python's base64.b32decode ---- *)
+      val () = Harness.section "decodeLenient"
+      val letters26 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      val letters26Bytes =
+        "\000\068\050\020\199\066\084\182\053\207\132\101\058\086\215\198"
+      val () = Harness.check "26 characters, leftover bits set"
+                 (Base32.decodeLenient letters26 = SOME letters26Bytes)
+      val () = Harness.check "strict decode still rejects them"   (Base32.decode letters26 = NONE)
+      val () = Harness.check "26 characters, lowercase"
+                 (Base32.decodeLenient (String.map Char.toLower letters26) = SOME letters26Bytes)
+      val () = Harness.check "26 characters, padded"
+                 (Base32.decodeLenient (letters26 ^ "======") = SOME letters26Bytes)
+      val () = Harness.check "leftover bits, 2 data chars"        (Base32.decodeLenient "MZ" = SOME "f")
+      val () = Harness.check "leftover bits, 4 data chars"        (Base32.decodeLenient "MZXR" = SOME "fo")
+      val () = Harness.check "leftover bits, 5 data chars"        (Base32.decodeLenient "MZXW7" = SOME "foo")
+      val () = Harness.check "leftover bits, 7 data chars"        (Base32.decodeLenient "MZXW6YR" = SOME "foob")
+      val () = Harness.check "short and long padding"
+                 (Base32.decodeLenient "MY=" = SOME "f" andalso
+                  Base32.decodeLenient "MY==========" = SOME "f")
+      val () = Harness.check "impossible lengths rejected"
+                 (List.all (fn s => Base32.decodeLenient s = NONE)
+                    ["M", "MZX", "MZXW6Y", "MZXW6YTBO"])
+      val () = Harness.check "bad characters rejected"
+                 (List.all (fn s => Base32.decodeLenient s = NONE)
+                    ["M1", "MZ XW6YQ", "MY=A====", "M!======"])
+      val () = Harness.check "lenient round-trips"
+                 (fuzzOk (Base32.encode, Base32.decodeLenient) 64)
       (* a 2-character group has 32 * 32 spellings but only 256 values *)
       val () =
         let

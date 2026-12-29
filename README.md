@@ -109,14 +109,14 @@ examples/
   demo.sml       encodes a sample in all four variants + decodes
 test/
   harness.sml    shared assertion harness
-  test.sml       RFC 4648 vectors + variant + fuzz suite (51 checks)
+  test.sml       RFC 4648 vectors + variant + fuzz suite (81 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-51 deterministic checks: the **RFC 4648 §10 test vectors** for both the
+81 deterministic checks: the **RFC 4648 §10 test vectors** for both the
 standard alphabet (`""`, `"f"`→`MY======`, … `"foobar"`→`MZXW6YTBOI======`)
 and base32hex (`"foobar"`→`CPNMUOJ1E8======`), case-insensitive decoding,
 malformed-input rejection, Crockford encoding (no `I`/`L`/`O`/`U`) with

@@ -59,6 +59,50 @@ struct
       val () = Harness.check "reject leading pad"             (Base32.decode "=MY=====" = NONE)
       val () = Harness.check "reject data after pad"          (Base32.decode "MY=A====" = NONE)
 
+      (* ---- Trailing bits: only the encoder's own spelling decodes ---- *)
+      val () = Harness.section "Decoders reject non-zero trailing bits"
+      val () = Harness.check "reject \"MZ======\" (2 data chars)"  (Base32.decode "MZ======" = NONE)
+      val () = Harness.check "reject \"MZXR====\" (4 data chars)"  (Base32.decode "MZXR====" = NONE)
+      val () = Harness.check "reject \"MZXW7===\" (5 data chars)"  (Base32.decode "MZXW7===" = NONE)
+      val () = Harness.check "reject \"MZXW6YR=\" (7 data chars)"  (Base32.decode "MZXW6YR=" = NONE)
+      val () = Harness.check "reject unpadded \"MZ\""             (Base32.decode "MZ" = NONE)
+      val () = Harness.check "decodeHex rejects \"CP======\""     (Base32.decodeHex "CP======" = NONE)
+      val () = Harness.check "decodeCrockford rejects \"CS\""     (Base32.decodeCrockford "CS" = NONE)
+      val () = Harness.check "decodeZ rejects \"cb\""             (Base32.encodeZ "f" = "ca" andalso Base32.decodeZ "cb" = NONE)
+      (* a 2-character group has 32 * 32 spellings but only 256 values *)
+      val () =
+        let
+          fun count (alpha, dec) =
+            let
+              val cs = String.explode alpha
+              fun ok a b = Option.isSome (dec (String.implode [a, b]))
+            in
+              List.foldl
+                (fn (a, n) => n + List.length (List.filter (ok a) cs)) 0 cs
+            end
+        in
+          Harness.checkInt "exactly 256 two-character strings decode (standard)"
+            (256, count ("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", Base32.decode));
+          Harness.checkInt "exactly 256 two-character strings decode (Crockford)"
+            (256, count ("0123456789ABCDEFGHJKMNPQRSTVWXYZ", Base32.decodeCrockford))
+        end
+
+      val () = Harness.section "Padding length"
+      val () =
+        List.app
+          (fn s => Harness.check ("reject \"" ^ s ^ "\"") (Base32.decode s = NONE))
+          [ "MY=", "MY=====", "MY=======", "MY==========", "MZXW6YTB="
+          , "MZXW6YTB========", "=", "========" ]
+      val () = Harness.check "decodeHex rejects short padding" (Base32.decodeHex "CO=" = NONE)
+      (* omitting the padding altogether stays legal *)
+      val () = Harness.check "accept unpadded \"MY\""         (Base32.decode "MY" = SOME "f")
+      val () = Harness.check "accept unpadded \"MZXW6YTBOI\"" (Base32.decode "MZXW6YTBOI" = SOME "foobar")
+      val () = Harness.check "accept unpadded base32hex"      (Base32.decodeHex "CPNMUOJ1E8" = SOME "foobar")
+      (* Crockford and z-base-32 have no padding at all *)
+      val () = Harness.check "decodeCrockford rejects \"CR======\"" (Base32.decodeCrockford "CR======" = NONE)
+      val () = Harness.check "decodeCrockford rejects \"CR=\""      (Base32.decodeCrockford "CR=" = NONE)
+      val () = Harness.check "decodeZ rejects \"c3zs6aubqe======\"" (Base32.decodeZ "c3zs6aubqe======" = NONE)
+
       (* ---- RFC 4648 base32hex vectors (Section 10) ---- *)
       val () = Harness.section "RFC 4648 base32hex encode"
       val () = Harness.checkString "encodeHex \"\""       ("",                 Base32.encodeHex "")

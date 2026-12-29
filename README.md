@@ -41,8 +41,9 @@ end
 
 Encoders treat the input as an opaque byte string (a `string` of 8-bit
 `char`s) and produce 7-bit ASCII. Decoders return `NONE` on malformed input
-(unknown characters, non-canonical lengths, misplaced padding) instead of
-raising. Standard and base32hex decoding is case-insensitive. Round-trip holds
+(unknown characters, non-canonical lengths, non-zero trailing bits, misplaced
+or wrong-length padding) instead of raising. Standard and base32hex padding may
+be omitted altogether; Crockford and z-base-32 reject `=`. Standard and base32hex decoding is case-insensitive. Round-trip holds
 for every variant: `decodeX (encodeX s) = SOME s`.
 
 ### Example

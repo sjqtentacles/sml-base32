@@ -13,6 +13,11 @@
      - z-base-32                 (alphabet ybndrfg8ejkmcpqxot1uwisza345h769;
                                   lowercase, no padding)
 
+   Decoders accept only what the encoder emits, up to case: the unused bits of
+   the last character must be zero, and '=' padding must be exactly as long as
+   the encoder makes it. Standard and base32hex padding may also be omitted
+   altogether; the two unpadded variants reject '='.
+
    Standard and base32hex decoding is case-insensitive. Round-trip holds for
    every variant: `decodeX (encodeX s) = SOME s`. *)
 

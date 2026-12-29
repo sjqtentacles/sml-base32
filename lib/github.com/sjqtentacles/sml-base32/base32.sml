@@ -107,15 +107,17 @@ struct
       s
 
   (* Core decoder: [value] maps a (preprocessed) character to its 5-bit value
-     or NONE. Trailing '=' is accepted only as canonical padding. *)
-  fun decodeGeneric value input =
+     or NONE. When [padded], trailing '=' is accepted only as canonical padding
+     (exactly up to a multiple of 8 characters) or omitted altogether; otherwise
+     '=' is just a character outside the alphabet. *)
+  fun decodeGeneric (value, padded) input =
     let
       val n = String.size input
 
       (* split the data region (before first '=') from the padding region *)
       fun firstPad i =
         if i >= n then n
-        else if String.sub (input, i) = #"=" then i
+        else if padded andalso String.sub (input, i) = #"=" then i
         else firstPad (i + 1)
       val dataEnd = firstPad 0
 
@@ -132,7 +134,8 @@ struct
             loop (i, buf mod pow2 bits', bits', Char.chr b :: acc)
           end
         else if i >= dataEnd then
-          SOME (List.rev acc)
+          (* the unused low bits of the last character must be zero *)
+          if buf = 0 then SOME (List.rev acc) else NONE
         else
           case value (String.sub (input, i)) of
             NONE => NONE
@@ -140,18 +143,21 @@ struct
 
       val ndata = dataEnd
       val r = ndata mod 8
+      val npad = n - dataEnd
     in
-      (* reject non-canonical data lengths (1, 3, 6 chars never occur) and any
-         non-'=' character in the padding region *)
+      (* reject non-canonical data lengths (1, 3, 6 chars never occur), any
+         non-'=' character in the padding region, and padding of the wrong
+         length *)
       if not (allPad dataEnd) then NONE
+      else if npad <> 0 andalso npad <> (8 - r) mod 8 then NONE
       else if r = 1 orelse r = 3 orelse r = 6 then NONE
       else case loop (0, 0, 0, []) of
              NONE => NONE
            | SOME bytes => SOME (String.implode bytes)
     end
 
-  fun decode s          = decodeGeneric stdVal   (upper s)
-  fun decodeHex s       = decodeGeneric hexVal   (upper s)
-  fun decodeCrockford s = decodeGeneric crockVal (prepCrock s)
-  fun decodeZ s         = decodeGeneric zVal     (lower s)
+  fun decode s          = decodeGeneric (stdVal,   true)  (upper s)
+  fun decodeHex s       = decodeGeneric (hexVal,   true)  (upper s)
+  fun decodeCrockford s = decodeGeneric (crockVal, false) (prepCrock s)
+  fun decodeZ s         = decodeGeneric (zVal,     false) (lower s)
 end

@@ -23,6 +23,8 @@ structure Base32 : sig
   (* RFC 4648 standard Base32 (alphabet A-Z 2-7, '=' padding) *)
   val encode          : string -> string
   val decode          : string -> string option
+  (* as decode, but ignores leftover bits and the amount of '=' padding *)
+  val decodeLenient   : string -> string option
 
   (* RFC 4648 base32hex (alphabet 0-9 A-V, '=' padding) *)
   val encodeHex       : string -> string
@@ -41,9 +43,17 @@ end
 
 Encoders treat the input as an opaque byte string (a `string` of 8-bit
 `char`s) and produce 7-bit ASCII. Decoders return `NONE` on malformed input
-(unknown characters, non-canonical lengths, misplaced padding) instead of
-raising. Standard and base32hex decoding is case-insensitive. Round-trip holds
-for every variant: `decodeX (encodeX s) = SOME s`.
+(unknown characters, non-canonical lengths, non-zero trailing bits, misplaced
+or wrong-length padding) instead of raising. Standard and base32hex padding may
+be omitted altogether; Crockford and z-base-32 reject `=`. Standard and
+base32hex decoding is case-insensitive. Round-trip holds for every variant:
+`decodeX (encodeX s) = SOME s`.
+
+`decodeLenient` is for secrets made by other software. A 26-character TOTP
+secret holds 130 bits, 2 more than its 16 bytes; when those 2 bits are not
+zero `decode` gives `NONE`, while `decodeLenient` drops them. It also accepts
+any number of trailing `=`. Unknown characters and impossible lengths are
+still rejected.
 
 ### Example
 
@@ -108,17 +118,17 @@ examples/
   demo.sml       encodes a sample in all four variants + decodes
 test/
   harness.sml    shared assertion harness
-  test.sml       RFC 4648 vectors + variant + fuzz suite (51 checks)
+  test.sml       RFC 4648 vectors + variant + fuzz suite (93 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-51 deterministic checks: the **RFC 4648 §10 test vectors** for both the
+93 deterministic checks: the **RFC 4648 §10 test vectors** for both the
 standard alphabet (`""`, `"f"`→`MY======`, … `"foobar"`→`MZXW6YTBOI======`)
 and base32hex (`"foobar"`→`CPNMUOJ1E8======`), case-insensitive decoding,
-malformed-input rejection, Crockford encoding (no `I`/`L`/`O`/`U`) with
+malformed-input rejection, lenient decoding, Crockford encoding (no `I`/`L`/`O`/`U`) with
 case-insensitive `I`/`L`→`1`, `O`→`0` decoding and `-` separator tolerance,
 z-base-32 vectors, and round-trip fuzzing over byte strings of length 0–64 for
 all four variants. Run `make all-tests` to verify identical output under both
